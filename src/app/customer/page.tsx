@@ -1,10 +1,24 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
 
 type UserProfile = {
   name: string
   phone: string
+}
+
+type LaundryOrder = {
+  id: string
+  order_code: string
+  customer_name: string
+  phone: string
+  items: string
+  weight: number
+  price: number
+  service_type: string
+  status: string
+  payment_status: string
+  created_at: string
 }
 
 function loadStoredUser(): UserProfile | null {
@@ -40,8 +54,53 @@ export default function BookingPage() {
   const [loading, setLoading] = useState(false)
   const [orderSuccess, setOrderSuccess] = useState<string | null>(null)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
+  const [orders, setOrders] = useState<LaundryOrder[]>([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
+  const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null)
+  const [currentTime, setCurrentTime] = useState(new Date())
 
   const supabase = createClient()
+
+  // Fetch customer's order history
+  useEffect(() => {
+    const fetchOrders = async () => {
+      if (!user?.phone) return
+
+      setLoadingHistory(true)
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*')
+          .eq('phone', user.phone)
+          .order('created_at', { ascending: false })
+
+        if (error) {
+          console.error('Error fetching orders:', error)
+        } else {
+          setOrders(data || [])
+        }
+      } catch (err) {
+        console.error('Error:', err)
+      } finally {
+        setLoadingHistory(false)
+      }
+    }
+
+    if (user?.phone) {
+      fetchOrders()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.phone])
+
+  // Update relative time every second for real-time display
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(new Date())
+    }, 1000) // Update every 1 second
+
+    return () => clearInterval(interval)
+  }, [])
+
 
   const calculatePrice = () => {
     const key = `${formData.service} - ${formData.type}`
@@ -53,6 +112,107 @@ export default function BookingPage() {
     window.localStorage.setItem('laundry_user', JSON.stringify(profile))
     setUser(profile)
     setAuthMessage(null)
+  }
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'Diterima':
+        return 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900/50'
+      case 'Diproses':
+        return 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 border-yellow-200 dark:border-yellow-900/50'
+      case 'Selesai':
+        return 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 border-green-200 dark:border-green-900/50'
+      case 'Diambil':
+        return 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 border-green-200 dark:border-green-900/50'
+      default:
+        return 'bg-gray-100 dark:bg-gray-900/30 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-900/50'
+    }
+  }
+
+  const getPaymentStatusColor = (status: string) => {
+    switch (status) {
+      case 'Lunas':
+        return 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+      case 'Belum Lunas':
+        return 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
+      case 'Sebagian Lunas':
+        return 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300'
+      default:
+        return 'bg-gray-100 dark:bg-gray-900/30 text-gray-700 dark:text-gray-300'
+    }
+  }
+
+  const formatDate = (dateString: string) => {
+    try {
+      const date = new Date(dateString)
+      return date.toLocaleDateString('id-ID', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    } catch {
+      return dateString
+    }
+  }
+
+  const getRelativeTime = (dateString: string) => {
+    try {
+      const date = new Date(dateString)
+      const diffInSeconds = Math.floor((currentTime.getTime() - date.getTime()) / 1000)
+
+      if (diffInSeconds < 60) {
+        return 'Baru saja'
+      } else if (diffInSeconds < 3600) {
+        const minutes = Math.floor(diffInSeconds / 60)
+        return `${minutes} menit lalu`
+      } else if (diffInSeconds < 86400) {
+        const hours = Math.floor(diffInSeconds / 3600)
+        return `${hours} jam lalu`
+      } else if (diffInSeconds < 604800) {
+        const days = Math.floor(diffInSeconds / 86400)
+        return `${days} hari lalu`
+      } else if (diffInSeconds < 2592000) {
+        const weeks = Math.floor(diffInSeconds / 604800)
+        return `${weeks} minggu lalu`
+      } else if (diffInSeconds < 31536000) {
+        const months = Math.floor(diffInSeconds / 2592000)
+        return `${months} bulan lalu`
+      } else {
+        const years = Math.floor(diffInSeconds / 31536000)
+        return `${years} tahun lalu`
+      }
+    } catch {
+      return dateString
+    }
+  }
+
+  const handleDeleteOrder = async (orderId: string) => {
+    if (!confirm('Yakin ingin menghapus pesanan ini dari riwayat?')) {
+      return
+    }
+
+    setDeletingOrderId(orderId)
+    try {
+      const { error } = await supabase
+        .from('orders')
+        .delete()
+        .eq('id', orderId)
+
+      if (error) {
+        alert('Gagal menghapus pesanan. Coba lagi ya Kak!')
+        console.error('Error deleting order:', error)
+      } else {
+        // Remove from local state
+        setOrders(orders.filter(order => order.id !== orderId))
+      }
+    } catch (err) {
+      alert('Terjadi kesalahan. Coba lagi ya Kak!')
+      console.error('Error:', err)
+    } finally {
+      setDeletingOrderId(null)
+    }
   }
 
   const handleRegister = () => {
@@ -73,6 +233,7 @@ export default function BookingPage() {
     setUser(null)
     setAuthForm({ name: '', phone: '' })
     setAuthMessage(null)
+    setOrders([])
   }
 
   async function handleSubmit() {
@@ -101,6 +262,7 @@ export default function BookingPage() {
         service_type: `${formData.service} - ${formData.type}`,
         status: 'Diterima',
         payment_status: 'Belum Lunas',
+        created_at: new Date().toISOString(),
       },
     ])
 
@@ -273,6 +435,114 @@ export default function BookingPage() {
           )}
         </button>
       </div>
+
+      {user && orders.length > 0 && (
+        <div className="max-w-3xl mx-auto px-4 py-12">
+          <div className="bg-white dark:bg-zinc-900 rounded-[2.5rem] p-8 md:p-12 shadow-2xl shadow-gray-200/50 dark:shadow-none border border-gray-100 dark:border-zinc-800">
+            <div className="mb-8">
+              <h2 className="text-3xl font-black text-gray-900 dark:text-white mb-2">Riwayat Laundry 📋</h2>
+              <p className="text-gray-500 font-medium">Total pesanan: {orders.length}</p>
+            </div>
+
+            {loadingHistory ? (
+              <div className="flex justify-center items-center py-12">
+                <div className="w-8 h-8 border-4 border-blue-200 dark:border-blue-900/30 border-t-blue-600 rounded-full animate-spin"></div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {orders.map((order) => (
+                  <div
+                    key={order.id}
+                    className="rounded-2xl border border-gray-200 dark:border-zinc-800 p-6 hover:shadow-lg dark:hover:shadow-xl dark:hover:shadow-blue-900/20 transition-all"
+                  >
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Left Column */}
+                      <div className="space-y-4">
+                        <div>
+                          <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-1">Kode Pesanan</p>
+                          <p className="text-2xl font-black text-blue-600 dark:text-blue-400 font-mono">{order.order_code}</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-1">Berat</p>
+                            <p className="text-lg font-bold text-gray-900 dark:text-white">{order.weight} KG</p>
+                          </div>
+                          <div>
+                            <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-1">Harga</p>
+                            <p className="text-lg font-bold text-gray-900 dark:text-white">Rp{order.price.toLocaleString()}</p>
+                          </div>
+                        </div>
+
+                        {order.items && (
+                          <div>
+                            <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-1">Item Detail</p>
+                            <p className="text-sm text-gray-700 dark:text-zinc-400">{order.items}</p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Right Column */}
+                      <div className="space-y-4">
+                        <div>
+                          <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-1">Tipe Layanan</p>
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white">{order.service_type}</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-2">Status</p>
+                            <span
+                              className={`inline-block px-3 py-1 rounded-full text-xs font-bold border ${getStatusColor(
+                                order.status
+                              )}`}
+                            >
+                              {order.status}
+                            </span>
+                          </div>
+                          <div>
+                            <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-2">Pembayaran</p>
+                            <span
+                              className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${getPaymentStatusColor(
+                                order.payment_status
+                              )}`}
+                            >
+                              {order.payment_status}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-1">Tanggal Pesanan</p>
+                          <p className="text-sm font-bold text-gray-900 dark:text-white">{getRelativeTime(order.created_at)}</p>
+                          <p className="text-xs text-gray-500 dark:text-zinc-500 mt-1">{formatDate(order.created_at)}</p>
+                        </div>
+
+                        <button
+                          onClick={() => handleDeleteOrder(order.id)}
+                          disabled={deletingOrderId === order.id}
+                          className="w-full mt-4 px-4 py-2 bg-red-100 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-lg font-semibold hover:bg-red-200 dark:hover:bg-red-900/40 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                        >
+                          {deletingOrderId === order.id ? (
+                            <>
+                              <div className="w-4 h-4 border-2 border-red-600 dark:border-red-400 border-t-transparent rounded-full animate-spin"></div>
+                              Menghapus...
+                            </>
+                          ) : (
+                            <>
+                              🗑️ Hapus Pesanan
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

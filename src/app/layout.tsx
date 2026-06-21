@@ -16,6 +16,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "LaundryKu - Solusi Laundry Online Terpercaya",
   description: "Layanan laundry online terbaik, cepat, dan terpercaya. Booking sekarang dan lacak pesanan Anda secara real-time.",
+  icons: {
+    icon: "/icon.png",
+    shortcut: "/icon.png",
+    apple: "/icon.png",
+  },
 };
 
 export default function RootLayout({

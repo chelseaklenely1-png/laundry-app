@@ -222,7 +222,9 @@ export default function AdminDashboard() {
                         <a 
                           href={buildWhatsAppUrl(
                             o.phone,
-                            `Halo Kak ${o.customer_name}, ini info pesanan laundry ${o.order_code}.\n\nStatusnya sekarang: *${o.status.toUpperCase()}*.\n\nCek status pesanan di: laundry-mk.vercel.app/tracking?code=${o.order_code}\n\nSilahkan ditunggu kak, terima kasih!🧺✨`
+                            `Halo Kak ${o.customer_name}, ini info pesanan laundry ${o.order_code}.\n\n` +
+                              `Statusnya sekarang: *${o.status.toUpperCase()}*.\n\n` +
+                              `Silahkan ditunggu kak, terima kasih!🧺✨`
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
