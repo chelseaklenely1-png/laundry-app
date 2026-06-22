@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createClient } from '@/lib/supabase'
 
 type UserProfile = {
@@ -57,12 +57,12 @@ export default function BookingPage() {
   const [orders, setOrders] = useState<LaundryOrder[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null)
-  const [currentTime, setCurrentTime] = useState(new Date())
 
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
 
   // Fetch customer's order history
   useEffect(() => {
+    if (!supabase) return
     const fetchOrders = async () => {
       if (!user?.phone) return
 
@@ -93,15 +93,6 @@ export default function BookingPage() {
   }, [user?.phone])
 
   // Update relative time every second for real-time display
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentTime(new Date())
-    }, 1000) // Update every 1 second
-
-    return () => clearInterval(interval)
-  }, [])
-
-
   const calculatePrice = () => {
     const key = `${formData.service} - ${formData.type}`
     const pricePerKg = priceList[key] || 0
@@ -157,39 +148,14 @@ export default function BookingPage() {
     }
   }
 
-  const getRelativeTime = (dateString: string) => {
-    try {
-      const date = new Date(dateString)
-      const diffInSeconds = Math.floor((currentTime.getTime() - date.getTime()) / 1000)
-
-      if (diffInSeconds < 60) {
-        return 'Baru saja'
-      } else if (diffInSeconds < 3600) {
-        const minutes = Math.floor(diffInSeconds / 60)
-        return `${minutes} menit lalu`
-      } else if (diffInSeconds < 86400) {
-        const hours = Math.floor(diffInSeconds / 3600)
-        return `${hours} jam lalu`
-      } else if (diffInSeconds < 604800) {
-        const days = Math.floor(diffInSeconds / 86400)
-        return `${days} hari lalu`
-      } else if (diffInSeconds < 2592000) {
-        const weeks = Math.floor(diffInSeconds / 604800)
-        return `${weeks} minggu lalu`
-      } else if (diffInSeconds < 31536000) {
-        const months = Math.floor(diffInSeconds / 2592000)
-        return `${months} bulan lalu`
-      } else {
-        const years = Math.floor(diffInSeconds / 31536000)
-        return `${years} tahun lalu`
-      }
-    } catch {
-      return dateString
-    }
-  }
-
   const handleDeleteOrder = async (orderId: string) => {
     if (!confirm('Yakin ingin menghapus pesanan ini dari riwayat?')) {
+      return
+    }
+
+    if (!supabase) {
+      alert('Tidak dapat terhubung ke Supabase. Coba lagi nanti.')
+      setDeletingOrderId(null)
       return
     }
 
@@ -237,6 +203,11 @@ export default function BookingPage() {
   }
 
   async function handleSubmit() {
+    if (!supabase) {
+      alert('Tidak dapat terhubung ke Supabase. Coba lagi nanti.')
+      return
+    }
+
     if (!user) {
       alert('Silakan daftar terlebih dahulu agar pesanan valid.')
       return
@@ -303,7 +274,7 @@ export default function BookingPage() {
         <div className="mb-8 text-center md:text-left">
           <h1 className="text-3xl font-black text-gray-900 dark:text-white mb-2">Booking Laundry 🧺</h1>
           <p className="text-gray-500 font-medium font-inter">
-            Untuk menghindari order fiktif dan agar tidak perlu input nama & nomor ulang, silakan daftar dahulu.
+            Selamat datang! Silakan daftar agar proses booking-mu semakin nyaman.
           </p>
         </div>
 
@@ -510,12 +481,6 @@ export default function BookingPage() {
                               {order.payment_status}
                             </span>
                           </div>
-                        </div>
-
-                        <div>
-                          <p className="text-xs uppercase font-black text-gray-500 dark:text-zinc-500 tracking-wider mb-1">Tanggal Pesanan</p>
-                          <p className="text-sm font-bold text-gray-900 dark:text-white">{getRelativeTime(order.created_at)}</p>
-                          <p className="text-xs text-gray-500 dark:text-zinc-500 mt-1">{formatDate(order.created_at)}</p>
                         </div>
 
                         <button

@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createClient } from '@/lib/supabase'
 import { buildWhatsAppUrl } from '@/lib/whatsapp'
 import Link from 'next/link'
@@ -23,10 +23,11 @@ export default function AdminDashboard() {
   const [customers, setCustomers] = useState<{ name: string; phone: string; orders: number }[]>([])
   const [loading, setLoading] = useState(true)
   const isAuthorized = typeof window !== 'undefined' && localStorage.getItem('admin_auth') === 'true'
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
 
   const fetchOrders = useCallback(async () => {
+    if (!supabase) return
     setLoading(true)
     const { data } = await supabase
       .from('orders')
@@ -74,6 +75,7 @@ export default function AdminDashboard() {
   };
 
   async function updateStatus(id: number, newStatus: string) {
+    if (!supabase) return
     const { error } = await supabase
       .from('orders')
       .update({ status: newStatus })
@@ -82,6 +84,7 @@ export default function AdminDashboard() {
   }
 
   async function updatePayment(id: number, newStatus: string) {
+    if (!supabase) return
     const { error } = await supabase
       .from('orders')
       .update({ payment_status: newStatus })
@@ -90,6 +93,7 @@ export default function AdminDashboard() {
   }
 
   async function deleteOrder(id: number) {
+    if (!supabase) return
     if (confirm("Yakin ingin menghapus pesanan ini? 🗑️")) {
       await supabase.from('orders').delete().eq('id', id);
       fetchOrders();

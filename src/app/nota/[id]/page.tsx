@@ -22,9 +22,12 @@ export default function NotaPage() {
   const supabase = useMemo(() => createClient(), [])
 
   useEffect(() => {
+    if (!supabase) return
+    const client = supabase
+
     async function fetchOrder() {
       if (params.id) {
-        const { data } = await supabase.from('orders').select('*').eq('id', params.id).single();
+        const { data } = await client.from('orders').select('*').eq('id', params.id).single();
         setOrder(data);
       }
     }
